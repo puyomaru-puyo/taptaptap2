@@ -19,14 +19,32 @@
 .up .direction-duck{transform:rotate(-90deg)}.right .direction-duck{transform:rotate(180deg)}.down .direction-duck{transform:rotate(90deg)}
 .direction.is-target .direction-duck{filter:drop-shadow(0 2px 2px #473b2b55)}
 .intro-message{min-height:78px;padding:10px 12px;border:3px double #f8e5ab;border-radius:5px;background:#19212b;color:#fff4d3;text-align:left;white-space:pre-line;font-family:"Courier New",monospace;font-size:.77rem;line-height:1.65;letter-spacing:.015em;text-shadow:1px 1px #9e7d4d;box-shadow:inset 0 0 0 2px #19212b,0 3px 0 #b3a17b}
-.fade-screen{position:fixed;inset:0;z-index:20;background:#050609;pointer-events:none;animation:fadeFromBlack 1.5s ease-out forwards}
-@keyframes fadeFromBlack{from{opacity:1}to{opacity:0}}
-@media(prefers-reduced-motion:reduce){.fade-screen{animation-duration:.15s}}
+[hidden]{display:none!important}
+#intro-screen{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(14px,3vh,26px);overflow-y:auto;padding:max(24px,env(safe-area-inset-top)) 20px max(24px,env(safe-area-inset-bottom));background:#050609;color:#fff4d3}
+.intro-duck{display:block;width:min(78vw,390px);height:min(43svh,350px);object-fit:contain;opacity:0;animation:fadeInDuck 1.25s ease-out forwards;image-rendering:auto}
+.dialog-box{width:min(100%,560px);padding:17px 18px 12px;border:4px double #e4cb8c;border-radius:4px;background:#171d27;box-shadow:inset 0 0 0 3px #0b0e13,0 5px 0 #65583d;font-family:"Courier New",monospace;color:#fff4d3}
+.dialog-line{display:flex;align-items:flex-end;gap:8px;min-height:5.4em;font-size:clamp(.88rem,4vw,1.05rem);font-weight:700;line-height:1.7;text-shadow:1px 1px #9e7d4d}
+#intro-text{flex:1;white-space:pre-wrap}
+.dialog-next{flex:0 0 auto;padding:3px 6px;border:0;background:transparent;color:#ffe29a;font:900 1.2rem "Courier New",monospace;cursor:pointer;touch-action:manipulation;animation:caretBlink .8s steps(2,start) infinite}
+.dialog-next:disabled{visibility:hidden}
+.intro-ready{width:min(100%,560px);min-height:52px;border:2px solid #e4cb8c;border-radius:4px;background:#a8472e;color:#fff8df;font:900 1rem "Courier New",monospace;box-shadow:0 5px 0 #63301f;cursor:pointer;touch-action:manipulation}
+.intro-ready:active{transform:translateY(3px);box-shadow:0 2px 0 #63301f}
+.countdown-message{min-height:100px!important;font:950 clamp(4rem,18vw,7rem) "Courier New",monospace!important;color:#c44a36!important;text-shadow:3px 3px #fff3c4}
+@keyframes fadeInDuck{from{opacity:0;filter:brightness(0)}to{opacity:1;filter:brightness(1)}}
+@keyframes caretBlink{to{visibility:hidden}}
+@media(max-height:650px){#intro-screen{gap:10px}.intro-duck{height:34svh}.dialog-box{padding:10px 13px}.dialog-line{min-height:4.5em}}
+@media(prefers-reduced-motion:reduce){.intro-duck{animation-duration:.15s}.dialog-next{animation:none}}
 </style>
 </head>
 <body>
-<div class="fade-screen" id="fade-screen" aria-hidden="true"></div>
-<main class="game">
+<section id="intro-screen" aria-label="魔王との会話">
+ <img class="intro-duck" id="intro-duck" src="intro-duck.png" alt="魔王のアヒル">
+ <div class="dialog-box" id="dialog-box">
+  <div class="dialog-line"><span id="intro-text"></span><button class="dialog-next" id="intro-next" type="button" aria-label="次のセリフ" disabled>▼</button></div>
+ </div>
+ <button class="intro-ready" id="ready-button" type="button" hidden>準備OK</button>
+</section>
+<main class="game" id="game-screen" hidden>
  <header class="header">
   <div class="eyebrow">SEQUEL · 60 SEC · DUCK + ARROW</div>
   <h1 class="title">あひる連打<br>チャレンジ2</h1>
@@ -46,7 +64,7 @@
    <button class="direction down" data-direction="down" type="button" aria-label="下" disabled><img class="direction-duck" src="direction-duck.png" alt=""></button>
   </div>
   <p class="hint">光った矢印だけ押せます。他の方向は暗くなります。</p>
-  <button class="action" id="start" type="button" disabled>物語を読み込み中...</button>
+  <button class="action" id="start" type="button" hidden>もう一度あそぶ</button>
   <div class="result" id="result" role="status"></div>
  </section>
  <div class="legend"><span>0〜100回 <b>バブ魔王</b></span><span>101〜200回 <b>程よい魔王</b></span><span>201回〜 <b>ハイパー魔王</b></span></div>
@@ -55,12 +73,14 @@
 <script>
 (()=>{
  const DURATION=60_000,INTERVAL=10;
- const timeEl=document.querySelector('#time'),scoreEl=document.querySelector('#score'),tap=document.querySelector('#tap'),start=document.querySelector('#start'),message=document.querySelector('#message'),result=document.querySelector('#result'),pad=document.querySelector('#pad');
+ const timeEl=document.querySelector('#time'),scoreEl=document.querySelector('#score'),tap=document.querySelector('#tap'),start=document.querySelector('#start'),message=document.querySelector('#message'),result=document.querySelector('#result'),pad=document.querySelector('#pad'),gameScreen=document.querySelector('#game-screen'),introScreen=document.querySelector('#intro-screen'),introDuck=document.querySelector('#intro-duck'),introTextEl=document.querySelector('#intro-text'),introNext=document.querySelector('#intro-next'),readyButton=document.querySelector('#ready-button');
  const directionButtons=[...document.querySelectorAll('.direction')];
  let score=0,deadline=0,timer=null,state='ready',waitingDirection=false,targetDirection=null,audioContext=null;
- const introText='よく来た我が息子よ。おぬしが後継者にふさわしいかテストするぞ...！10回押したときにお邪魔しに来るからな！よく覚えておけ！\nでは始めるとしようではないか...';
- message.classList.add('intro-message');
- document.querySelector('#fade-screen').addEventListener('animationend',()=>{const chars=Array.from(introText);let index=0;const typeTimer=setInterval(()=>{message.textContent=chars.slice(0,++index).join('');if(index>=chars.length){clearInterval(typeTimer);start.disabled=false;start.textContent='チャレンジスタート'}},64)},{once:true});
+ const introLines=['よく来た我が息子よ。','おぬしが後継者にふさわしいかテストするぞ...！','10回押したときにお邪魔しに来るからな！よく覚えておけ！','では始めるとしようではないか...','準備はよいか？'];
+ let introLineIndex=0,introTypingTimer=null,countdownActive=false;
+ function showIntroLine(){introNext.disabled=true;introNext.hidden=false;readyButton.hidden=true;introTextEl.textContent='';const chars=Array.from(introLines[introLineIndex]);let index=0;clearInterval(introTypingTimer);introTypingTimer=setInterval(()=>{introTextEl.textContent=chars.slice(0,++index).join('');if(index>=chars.length){clearInterval(introTypingTimer);introNext.disabled=false}},55)}
+ introDuck.addEventListener('animationend',showIntroLine,{once:true});
+ introNext.addEventListener('click',()=>{if(introNext.disabled)return;if(introLineIndex<introLines.length-1){introLineIndex++;showIntroLine()}else{introNext.hidden=true;readyButton.hidden=false;readyButton.focus({preventScroll:true})}});
  const directionNames={up:'上',right:'右',down:'下',left:'左'};
  function unlockSound(){try{audioContext??=new(window.AudioContext||window.webkitAudioContext)();if(audioContext.state==='suspended')audioContext.resume().catch(()=>{})}catch{}}
  async function quack(){try{audioContext??=new(window.AudioContext||window.webkitAudioContext)();if(audioContext.state!=='running')await audioContext.resume();const now=audioContext.currentTime;const osc=audioContext.createOscillator(),filter=audioContext.createBiquadFilter(),gain=audioContext.createGain();osc.type='sawtooth';osc.frequency.setValueAtTime(680,now);osc.frequency.exponentialRampToValueAtTime(300,now+.13);filter.type='lowpass';filter.frequency.setValueAtTime(1450,now);filter.frequency.exponentialRampToValueAtTime(520,now+.13);filter.Q.value=2.5;gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.22,now+.008);gain.gain.exponentialRampToValueAtTime(.0001,now+.14);osc.connect(filter);filter.connect(gain);gain.connect(audioContext.destination);osc.start(now);osc.stop(now+.15)}catch{}}
@@ -71,13 +91,14 @@
  function bindPressFeedback(button){button.addEventListener('pointerdown',()=>{if(!button.disabled)button.classList.add('is-pressed')});for(const eventName of ['pointerup','pointercancel','pointerleave','click'])button.addEventListener(eventName,()=>releasePress(button))}
  function setTime(){const left=Math.max(0,deadline-Date.now());timeEl.innerHTML=`${Math.ceil(left/1000)}<small>秒</small>`;if(left===0)finish()}
  function lockDirection(){const directions=['up','right','down','left'];targetDirection=directions[Math.floor(Math.random()*directions.length)];waitingDirection=true;message.classList.add('intro-message');message.textContent=`約束通りお邪魔しに来たぞ！「${directionNames[targetDirection]}」を押せ！`;render()}
- function finish(){if(state!=='playing')return;state='done';clearInterval(timer);timer=null;waitingDirection=false;targetDirection=null;tap.classList.remove('is-pressed');for(const button of directionButtons)button.classList.remove('is-pressed');start.disabled=false;start.textContent='もう一度あそぶ';message.textContent='チャレンジ終了！';result.innerHTML=`<div class="caption">あなたの記録</div><strong>${score}回 — ${rank(score)}</strong><div class="demon-quote">${demonQuote(score)}</div><div class="result-note">スクリーンショットを撮ってシェアしよう🦆</div><button class="action secondary" id="share" type="button">結果をSNSでシェア</button>`;const shareButton=result.querySelector('#share');shareButton.addEventListener('click',shareResult);result.classList.add('show');render()}
- function begin(){score=0;scoreEl.innerHTML='0<small>回</small>';timeEl.innerHTML='60<small>秒</small>';result.classList.remove('show');result.textContent='';message.classList.remove('intro-message');message.textContent='中央のアヒルを連打！';state='playing';waitingDirection=false;targetDirection=null;start.disabled=true;deadline=Date.now()+DURATION;timer=setInterval(setTime,50);render();tap.focus({preventScroll:true})}
+ function finish(){if(state!=='playing')return;state='done';clearInterval(timer);timer=null;waitingDirection=false;targetDirection=null;tap.classList.remove('is-pressed');for(const button of directionButtons)button.classList.remove('is-pressed');start.disabled=false;start.hidden=false;start.textContent='もう一度あそぶ';message.classList.remove('intro-message','countdown-message');message.textContent='チャレンジ終了！';result.innerHTML=`<div class="caption">あなたの記録</div><strong>${score}回 — ${rank(score)}</strong><div class="demon-quote">${demonQuote(score)}</div><div class="result-note">スクリーンショットを撮ってシェアしよう🦆</div><button class="action secondary" id="share" type="button">結果をSNSでシェア</button>`;const shareButton=result.querySelector('#share');shareButton.addEventListener('click',shareResult);result.classList.add('show');render()}
+ function begin(){score=0;scoreEl.innerHTML='0<small>回</small>';timeEl.innerHTML='60<small>秒</small>';result.classList.remove('show');result.textContent='';message.classList.remove('intro-message','countdown-message');message.textContent='中央のアヒルを連打！';state='playing';waitingDirection=false;targetDirection=null;start.disabled=true;start.hidden=true;deadline=Date.now()+DURATION;timer=setInterval(setTime,50);render();tap.focus({preventScroll:true})}
+ async function countdownThenBegin(){if(countdownActive)return;countdownActive=true;unlockSound();start.disabled=true;start.hidden=true;message.classList.remove('intro-message');message.classList.add('countdown-message');for(let count=3;count>=1;count--){message.textContent=String(count);await new Promise(resolve=>setTimeout(resolve,1000))}message.classList.remove('countdown-message');countdownActive=false;begin()}
  function shareMessage(){return `「あひる連打チャレンジ2」に挑戦！60秒で中央を${score}回タップ、称号は【${rank(score)}】でした🦆 魔王からの一言「${demonQuote(score)}」あなたは10回ごとの矢印ミッションをクリアできる？ #あひる連打チャレンジ2`}
  async function shareResult(){const text=shareMessage(),url=/^https?:$/.test(location.protocol)?location.href:'';if(navigator.share){try{await navigator.share({title:'あひる連打チャレンジ2',text,...(url?{url}:{})});return}catch(error){if(error.name==='AbortError')return}}try{await navigator.clipboard.writeText(`${text}${url?'\n'+url:''}`);message.textContent='共有文をコピーしました！SNSに貼り付けてね'}catch{message.textContent=text}}
  tap.addEventListener('click',()=>{if(state!=='playing'||waitingDirection)return;if(Date.now()>=deadline){finish();return}score++;scoreEl.innerHTML=`${score}<small>回</small>`;quack();if(score%INTERVAL===0)lockDirection()});
  directionButtons.forEach(button=>{bindPressFeedback(button);button.addEventListener('click',()=>{if(state!=='playing'||!waitingDirection||button.dataset.direction!==targetDirection)return;waitingDirection=false;targetDirection=null;message.classList.remove('intro-message');message.textContent='解除！中央のアヒルに戻ろう';render();tap.focus({preventScroll:true})})});
- bindPressFeedback(tap);start.addEventListener('click',()=>{unlockSound();begin()});
+ bindPressFeedback(tap);readyButton.addEventListener('click',()=>{readyButton.disabled=true;introScreen.hidden=true;gameScreen.hidden=false;countdownThenBegin()});start.addEventListener('click',countdownThenBegin);
 })();
 </script>
 </body>
