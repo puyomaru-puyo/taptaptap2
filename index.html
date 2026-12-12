@@ -90,7 +90,7 @@ body{background:#050609;color:#fff4d3}
   <button class="action" id="start" type="button" hidden>もう一度あそぶ</button>
   <div class="result" id="result" role="status"></div>
  </section>
- <div class="legend"><span>0〜100回 <b>バブ魔王</b></span><span>101〜200回 <b>程よい魔王</b></span><span>201回〜 <b>ハイパー魔王</b></span></div>
+ <div class="legend"><span>0〜100回 <b>バブバブ後継者</b></span><span>101〜200回 <b>程よい後継者</b></span><span>201回〜 <b>ハイパー後継者</b></span></div>
  <footer class="footer">#あひる連打チャレンジ2</footer>
 </main>
 <script>
@@ -107,7 +107,7 @@ body{background:#050609;color:#fff4d3}
  const directionNames={up:'上',right:'右',down:'下',left:'左'};
  function unlockSound(){try{audioContext??=new(window.AudioContext||window.webkitAudioContext)();if(audioContext.state==='suspended')audioContext.resume().catch(()=>{})}catch{}}
  async function quack(){try{audioContext??=new(window.AudioContext||window.webkitAudioContext)();if(audioContext.state!=='running')await audioContext.resume();const now=audioContext.currentTime;const osc=audioContext.createOscillator(),filter=audioContext.createBiquadFilter(),gain=audioContext.createGain();osc.type='sawtooth';osc.frequency.setValueAtTime(680,now);osc.frequency.exponentialRampToValueAtTime(300,now+.13);filter.type='lowpass';filter.frequency.setValueAtTime(1450,now);filter.frequency.exponentialRampToValueAtTime(520,now+.13);filter.Q.value=2.5;gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.22,now+.008);gain.gain.exponentialRampToValueAtTime(.0001,now+.14);osc.connect(filter);filter.connect(gain);gain.connect(audioContext.destination);osc.start(now);osc.stop(now+.15)}catch{}}
- const rank=n=>n<=100?'バブ魔王':n<=200?'程よい魔王':'ハイパー魔王';
+ const rank=n=>n<=100?'バブバブ後継者':n<=200?'程よい後継者':'ハイパー後継者';
  const demonQuote=n=>n<=100?'もっと頑張れるぞ我が息子よ....！':n<=200?'あともう少しだ我が息子よ....！':'素晴らしいぞ我が息子よ...！王位継承しちゃおうかな！';
  function render(){const active=state==='playing';tap.disabled=!active||waitingDirection;pad.classList.toggle('is-locked',waitingDirection);for(const button of directionButtons){const selected=button.dataset.direction===targetDirection;button.disabled=!active||!waitingDirection||!selected;button.classList.toggle('is-target',active&&waitingDirection&&selected);button.setAttribute('aria-pressed',String(active&&waitingDirection&&selected))}}
  function releasePress(button){button.classList.remove('is-pressed')}
